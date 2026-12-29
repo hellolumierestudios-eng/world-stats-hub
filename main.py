@@ -1,46 +1,27 @@
-import os, requests
+import os, json, requests
 from datetime import datetime, timezone, timedelta
 
 T = os.getenv("BOT_TOKEN")
 C = os.getenv("CHANNEL_ID")
-K = os.getenv("API_FOOTBALL_KEY")
-H = {"x-apisports-key": K}
 today = (datetime.now(timezone.utc) + timedelta(hours=1)).strftime("%Y-%m-%d")
 
-leagues = {39:"Premier League", 140:"La Liga", 135:"Serie A", 78:"Bundesliga", 61:"Ligue 1", 40:"Championship"}
+with open("scores.json") as f:
+    data = json.load(f)
 
-def correct_score(home, away):
-    strong = ["Manchester City","Arsenal","Liverpool","Real Madrid","Barcelona","Bayern Munich","Paris Saint Germain","Inter","Benfica"]
-    if home in strong and away not in strong:
-        return "2-0"
-    if away in strong and home not in strong:
-        return "0-2"
-    return "1-1"
-
+matches = data.get("matches", [])
 msg = f"⚽ WORLD STATS HUB\n📅 {today}\n🔥 Today's Correct Scores\n\n"
-found = False
+league = ""
 
-for lid, name in leagues.items():
-    try:
-        r = requests.get("https://v3.football.api-sports.io/fixtures", headers=H, params={"league":lid,"season":2026,"date":today}, timeout=20)
-        games = r.json().get("response", [])
-    except Exception as e:
-        print(name, e)
-        games = []
-    if games:
-        found = True
-        msg += f"--- {name} ---\n"
-        for m in games[:8]:
-            home = m["teams"]["home"]["name"]
-            away = m["teams"]["away"]["name"]
-            gh, ga = m["goals"]["home"], m["goals"]["away"]
-            if gh is None:
-                msg += f"{home} vs {away}\nCorrect Score: {correct_score(home, away)}\n\n"
-            else:
-                msg += f"{home} {gh}-{ga} {away}\n\n"
+for m in matches:
+    if m["league"] != league:
+        league = m["league"]
+        msg += f"--- {league} ---\n"
+    msg += f"{m['home']} vs {m['away']} ({m['time']})\n"
+    msg += f"Correct Score: {m['predH']}-{m['predA']}\n"
+    msg += f"Other: {m['alt1']}, {m['alt2']}\n\n"
 
-if not found:
-    msg += "No big league matches today.\nCheck back tomorrow.\n\n"
+if not matches:
+    msg += "No matches today.\n\n"
 
 msg += "Free every day. Share with a football lover.\nJoin: t.me/WorldStatsHub"
 print(msg)
